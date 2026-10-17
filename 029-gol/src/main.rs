@@ -11,8 +11,11 @@ use sdl2::pixels::PixelFormatEnum;
 mod colors;
 mod continous;
 mod continuous_vectorized;
+mod flowlenia;
 mod forestfire;
 mod game_of_living;
+mod lenia;
+mod smoothlife;
 
 pub trait CACell: Copy + Default + Send + Sync {
     fn init(&mut self, rng: &mut rand::prelude::ThreadRng, x: i64, y: i64);
@@ -60,7 +63,9 @@ pub trait CACell: Copy + Default + Send + Sync {
 
 fn create_grid<Cell: CACell + Default>() -> Box<[[Cell; CELLS_Y as usize]; CELLS_X as usize]> {
     unsafe {
-        let mut boxed = Box::<[[std::mem::MaybeUninit<Cell>; CELLS_Y as usize]; CELLS_X as usize]>::new_uninit();
+        let mut boxed =
+            Box::<[[std::mem::MaybeUninit<Cell>; CELLS_Y as usize]; CELLS_X as usize]>::new_uninit(
+            );
         let ptr = boxed.as_mut_ptr();
         for i in 0..(CELLS_X as usize) {
             for j in 0..(CELLS_Y as usize) {
@@ -74,19 +79,17 @@ fn create_grid<Cell: CACell + Default>() -> Box<[[Cell; CELLS_Y as usize]; CELLS
 const CELLS_X: u32 = 750;
 const CELLS_Y: u32 = 750;
 
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, Default, clap::ValueEnum)]
 pub enum CAType {
     GameOfLiving,
     ForestFire,
     Colors,
     Continuous,
+    #[default]
     ContinuousVectorized,
-}
-
-impl Default for CAType {
-    fn default() -> Self {
-        CAType::ContinuousVectorized
-    }
+    SmoothLife,
+    Lenia,
+    FlowLenia,
 }
 
 #[derive(Debug, Parser)]
@@ -129,7 +132,7 @@ pub fn run<Cell: CACell>(ca_name: &str) {
     let video_subsystem = sdl_context.video().unwrap();
 
     let window = video_subsystem
-        .window(&format!("Rust CA ({})", ca_name), CELLS_X * 1, CELLS_Y * 1)
+        .window(&format!("Rust CA ({})", ca_name), CELLS_X, CELLS_Y)
         .position_centered()
         .build()
         .unwrap();
@@ -308,6 +311,30 @@ fn main() {
                 println!("Continuous (SIMD) - avg. FPS: {:.1}", fps);
             } else {
                 run::<continuous_vectorized::Cell>("continuous-vectorized");
+            }
+        }
+        CAType::SmoothLife => {
+            if args.headless {
+                let fps = run_headless::<smoothlife::Cell>(args.frames);
+                println!("SmoothLife - avg. FPS: {:.1}", fps);
+            } else {
+                run::<smoothlife::Cell>("smooth-life");
+            }
+        }
+        CAType::Lenia => {
+            if args.headless {
+                let fps = run_headless::<lenia::Cell>(args.frames);
+                println!("Lenia - avg. FPS: {:.1}", fps);
+            } else {
+                run::<lenia::Cell>("lenia");
+            }
+        }
+        CAType::FlowLenia => {
+            if args.headless {
+                let fps = run_headless::<flowlenia::Cell>(args.frames);
+                println!("FlowLenia - avg. FPS: {:.1}", fps);
+            } else {
+                run::<flowlenia::Cell>("flow-lenia");
             }
         }
     }

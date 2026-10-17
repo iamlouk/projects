@@ -225,11 +225,10 @@ impl CACell for Cell {
 
         // Per-worker scratch, pooled via thread_local: no contention, no
         // per-frame allocation. Two arrays of LX x GRID_Y f32 = ~280 KB.
+        type ScratchPool =
+            std::cell::RefCell<Option<(Box<[[f32; GRID_Y]; LX]>, Box<[[f32; GRID_Y]; LX]>)>>;
         thread_local! {
-            static POOL: std::cell::RefCell<Option<(
-                Box<[[f32; GRID_Y]; LX]>,
-                Box<[[f32; GRID_Y]; LX]>,
-            )>> = std::cell::RefCell::new(None);
+            static POOL: ScratchPool = const { std::cell::RefCell::new(None) };
         }
 
         new_state
@@ -493,7 +492,7 @@ mod tests {
         let mut new_grid = Box::new([[Cell(0.0); GRID_Y]; GRID_X]);
         Cell::update_frame(&old_grid, &mut new_grid);
 
-        let mut check = |x: usize, y: usize| {
+        let check = |x: usize, y: usize| {
             let (naive, avg) = naive_update(&old_grid, x, y);
             let c = old_grid[x][y].0;
             assert_close_enough(x, y, new_grid[x][y].0, naive, avg, c);
