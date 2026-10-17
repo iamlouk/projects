@@ -20,13 +20,10 @@ use crate::CACell;
 #[repr(transparent)]
 pub struct Cell(pub f32);
 
-// Keep in sync with main.rs (single source of truth).
 const GRID_X: usize = crate::CELLS_X as usize;
 const GRID_Y: usize = crate::CELLS_Y as usize;
 
-/// SIMD width: 4 f32 lanes (aarch64 NEON is 128-bit).
 const LANES: usize = 4;
-/// Largest multiple of LANES that fits in a column (e.g. 450 -> 448).
 const NSIMD: usize = GRID_Y / LANES * LANES;
 
 const R: usize = 7; // neighbourhood radius
@@ -34,7 +31,6 @@ const W: usize = 2 * R + 1; // window size (15)
 const PAD: usize = 2 * R; // wrap padding (14)
 const EXT_Y: usize = GRID_Y + PAD;
 
-/// 1 / number of neighbours (multiply instead of divide).
 const INV_NEIGHBOURS: f32 = 1.0 / ((W * W) - 9) as f32; // 216 neighbours
 
 lazy_static::lazy_static! {

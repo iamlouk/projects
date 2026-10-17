@@ -14,7 +14,9 @@ mod continuous_vectorized;
 mod flowlenia;
 mod forestfire;
 mod game_of_living;
+mod gray_scott;
 mod lenia;
+mod ltl;
 mod smoothlife;
 
 pub trait CACell: Copy + Default + PartialEq + Send + Sync {
@@ -101,6 +103,8 @@ pub enum CAType {
     SmoothLife,
     Lenia,
     FlowLenia,
+    LargerThanLife,
+    GrayScott,
 }
 
 #[derive(Debug, Parser)]
@@ -432,6 +436,22 @@ fn main() {
                 println!("FlowLenia - avg. FPS: {:.1}", fps);
             } else {
                 run::<flowlenia::Cell>("flow-lenia");
+            }
+        }
+        CAType::LargerThanLife => {
+            if args.headless {
+                let fps = run_headless::<ltl::Cell>(args.frames, args.probe);
+                println!("Larger than Life - avg. FPS: {:.1}", fps);
+            } else {
+                run::<ltl::Cell>("larger-than-life");
+            }
+        }
+        CAType::GrayScott => {
+            if args.headless {
+                let fps = run_headless::<gray_scott::Cell>(args.frames, args.probe);
+                println!("Gray-Scott - avg. FPS: {:.1}", fps);
+            } else {
+                run::<gray_scott::Cell>("gray-scott");
             }
         }
     }

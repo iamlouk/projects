@@ -17,6 +17,7 @@ lazy_static::lazy_static! {
                 i += 1;
             }
         }
+        assert_eq!(i, 216);
         result
     };
 }
