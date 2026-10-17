@@ -27,7 +27,7 @@ use rayon::prelude::*;
 
 use crate::CACell;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Cell(pub f32);
 
 const GRID_X: usize = crate::CELLS_X as usize;
@@ -124,6 +124,10 @@ impl CACell for Cell {
         // states are unbounded (>= 0); sqrt scale keeps dim regions visible
         let v = (self.0.sqrt().min(1.0) * 255.0) as u8;
         sdl2::pixels::Color::RGB(v, v, v)
+    }
+
+    fn activity_delta(&self, other: &Self) -> f64 {
+        (self.0 - other.0).abs() as f64
     }
 
     fn update(

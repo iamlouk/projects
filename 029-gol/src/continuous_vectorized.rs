@@ -16,7 +16,7 @@ use crate::CACell;
 
 /// Transparent so column arrays can be reinterpreted as raw f32 slices
 /// for SIMD access without any conversion pass.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 #[repr(transparent)]
 pub struct Cell(pub f32);
 
@@ -379,6 +379,10 @@ impl CACell for Cell {
             (abs * 255.0) as u8,
             (abs * 255.0) as u8,
         )
+    }
+
+    fn activity_delta(&self, other: &Self) -> f64 {
+        (self.0 - other.0).abs() as f64
     }
 
     fn update(

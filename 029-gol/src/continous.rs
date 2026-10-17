@@ -26,6 +26,10 @@ impl CACell for Cell {
         *self = rng.gen_range(-1.0..1.0);
     }
 
+    fn activity_delta(&self, other: &Self) -> f64 {
+        (self - other).abs() as f64
+    }
+
     fn render(&self) -> sdl2::pixels::Color {
         let abs = self.abs();
         sdl2::pixels::Color::RGB(

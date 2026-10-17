@@ -1,7 +1,7 @@
 use crate::CACell;
 use rand::Rng;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub enum Cell {
     #[default]
     Dead,

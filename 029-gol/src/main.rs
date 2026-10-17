@@ -17,7 +17,7 @@ mod game_of_living;
 mod lenia;
 mod smoothlife;
 
-pub trait CACell: Copy + Default + Send + Sync {
+pub trait CACell: Copy + Default + PartialEq + Send + Sync {
     fn init(&mut self, rng: &mut rand::prelude::ThreadRng, x: i64, y: i64);
     fn render(&self) -> sdl2::pixels::Color;
     fn update(
@@ -27,6 +27,17 @@ pub trait CACell: Copy + Default + Send + Sync {
         get_cell: impl Fn(i64, i64) -> Self,
         rng: &mut rand::prelude::ThreadRng,
     ) -> Self;
+
+    /// L1 distance between two cell states, used by the headless liveness
+    /// report. Numeric cells override this with |a - b|; the default counts
+    /// differing cells as 1.
+    fn activity_delta(&self, other: &Self) -> f64 {
+        if self == other {
+            0.0
+        } else {
+            1.0
+        }
+    }
 
     fn update_frame(
         old_state: &[[Self; CELLS_Y as usize]; CELLS_X as usize],
@@ -103,6 +114,10 @@ struct Args {
     /// Number of frames to run in headless mode
     #[arg(long, default_value_t = 1000)]
     frames: u64,
+
+    /// Print a liveness report every N steps in headless mode (0 = only at the end)
+    #[arg(long, default_value_t = 100)]
+    probe: u64,
 
     /// Number of threads for Rayon
     #[arg(long, default_value_t = 4)]
@@ -215,7 +230,10 @@ pub fn run<Cell: CACell>(ca_name: &str) {
             let fps = frames as f32 / elapsed_seconds;
             canvas
                 .window_mut()
-                .set_title(&format!("Rust CA ({}) - {:.1} FPS", ca_name, fps))
+                .set_title(&format!(
+                    "Rust CA ({}) - {:.1} FPS, {} steps",
+                    ca_name, fps, frames
+                ))
                 .unwrap();
             last_fps_update = frame_start;
         }
@@ -231,8 +249,69 @@ pub fn run<Cell: CACell>(ca_name: &str) {
     eprintln!("avg. FPS: {}", (frames as f64) / duration.as_secs_f64());
 }
 
-/// Headless simulation - just compute, no rendering
-fn run_headless<Cell: CACell>(num_frames: u64) -> f64 {
+/// Headless liveness report: compare the current grid against the snapshot
+/// from the last report (net change) and against an empty grid (mass).
+///   mass    = mean L1 distance per cell from the default/empty cell
+///             (numeric CAs: mean state value; enum CAs: fraction of
+///             non-default cells)
+///   activity = mean |delta| per cell per step since the last report
+///   changed  = fraction of cells with net change > 1e-4
+///   verdict  = dead (mass ~= 0) / static (mass but no motion) / active
+fn report_activity<Cell: CACell>(
+    step: u64,
+    since: u64,
+    current: &[[Cell; CELLS_Y as usize]; CELLS_X as usize],
+    snapshot: &mut [[Cell; CELLS_Y as usize]; CELLS_X as usize],
+) {
+    let cells = (CELLS_X as usize * CELLS_Y as usize) as f64;
+
+    let (sum, changed) = current
+        .par_iter()
+        .zip(snapshot.par_iter())
+        .map(|(cc, sc)| {
+            cc.iter()
+                .zip(sc.iter())
+                .fold((0f64, 0u64), |(s, ch), (c, o)| {
+                    let d = c.activity_delta(o);
+                    (s + d, ch + (d > 1e-4) as u64)
+                })
+        })
+        .reduce(|| (0f64, 0u64), |a, b| (a.0 + b.0, a.1 + b.1));
+
+    let empty = Cell::default();
+    let mass: f64 = current
+        .par_iter()
+        .map(|cc| cc.iter().map(|c| c.activity_delta(&empty)).sum::<f64>())
+        .sum();
+
+    // refresh the snapshot for the next report
+    for (dcol, scol) in snapshot.iter_mut().zip(current.iter()) {
+        for (d, s) in dcol.iter_mut().zip(scol.iter()) {
+            *d = *s;
+        }
+    }
+
+    let interval = (step - since).max(1) as f64;
+    let activity = sum / cells / interval;
+    let mass = mass / cells;
+    let changed = changed as f64 / cells;
+    let verdict = if mass < 1e-9 {
+        "dead"
+    } else if activity < 1e-7 {
+        "static"
+    } else {
+        "active"
+    };
+    let changed_pct = changed * 100.0;
+    println!(
+        "step {step}: mass={mass:.3e}/cell activity={activity:.3e}/cell/step changed={changed_pct:.2}% -> {verdict}"
+    );
+}
+
+/// Headless simulation - just compute, no rendering. Every `probe_every`
+/// steps (and once at the end) a liveness report is printed; 0 disables the
+/// periodic reports.
+fn run_headless<Cell: CACell>(num_frames: u64, probe_every: u64) -> f64 {
     let mut cells_prev: Box<[[Cell; CELLS_Y as usize]; CELLS_X as usize]> = create_grid();
     let mut cells_next: Box<[[Cell; CELLS_Y as usize]; CELLS_X as usize]> = create_grid();
 
@@ -246,6 +325,15 @@ fn run_headless<Cell: CACell>(num_frames: u64) -> f64 {
         }
     }
 
+    // state at the last liveness report
+    let mut snapshot: Box<[[Cell; CELLS_Y as usize]; CELLS_X as usize]> = create_grid();
+    for (dcol, scol) in snapshot.iter_mut().zip(cells_next.iter()) {
+        for (d, s) in dcol.iter_mut().zip(scol.iter()) {
+            *d = *s;
+        }
+    }
+    let mut last_probe: u64 = 0;
+
     let t0 = std::time::Instant::now();
     let mut frames: u64 = 0;
 
@@ -258,6 +346,15 @@ fn run_headless<Cell: CACell>(num_frames: u64) -> f64 {
         cells_prev = old_state;
         cells_next = new_state;
         frames += 1;
+
+        if probe_every > 0 && frames.is_multiple_of(probe_every) {
+            report_activity(frames, last_probe, &cells_next, &mut snapshot);
+            last_probe = frames;
+        }
+    }
+
+    if frames != last_probe {
+        report_activity(frames, last_probe, &cells_next, &mut snapshot);
     }
 
     let duration = t0.elapsed();
@@ -275,7 +372,7 @@ fn main() {
     match args.ca {
         CAType::GameOfLiving => {
             if args.headless {
-                let fps = run_headless::<game_of_living::Cell>(args.frames);
+                let fps = run_headless::<game_of_living::Cell>(args.frames, args.probe);
                 println!("Game of Living - avg. FPS: {:.1}", fps);
             } else {
                 run::<game_of_living::Cell>("game-of-living");
@@ -283,7 +380,7 @@ fn main() {
         }
         CAType::ForestFire => {
             if args.headless {
-                let fps = run_headless::<forestfire::Cell>(args.frames);
+                let fps = run_headless::<forestfire::Cell>(args.frames, args.probe);
                 println!("Forest Fire - avg. FPS: {:.1}", fps);
             } else {
                 run::<forestfire::Cell>("forest-fire");
@@ -291,7 +388,7 @@ fn main() {
         }
         CAType::Colors => {
             if args.headless {
-                let fps = run_headless::<colors::Cell>(args.frames);
+                let fps = run_headless::<colors::Cell>(args.frames, args.probe);
                 println!("Colors - avg. FPS: {:.1}", fps);
             } else {
                 run::<colors::Cell>("colors");
@@ -299,7 +396,7 @@ fn main() {
         }
         CAType::Continuous => {
             if args.headless {
-                let fps = run_headless::<continous::Cell>(args.frames);
+                let fps = run_headless::<continous::Cell>(args.frames, args.probe);
                 println!("Continuous - avg. FPS: {:.1}", fps);
             } else {
                 run::<continous::Cell>("continuous");
@@ -307,7 +404,7 @@ fn main() {
         }
         CAType::ContinuousVectorized => {
             if args.headless {
-                let fps = run_headless::<continuous_vectorized::Cell>(args.frames);
+                let fps = run_headless::<continuous_vectorized::Cell>(args.frames, args.probe);
                 println!("Continuous (SIMD) - avg. FPS: {:.1}", fps);
             } else {
                 run::<continuous_vectorized::Cell>("continuous-vectorized");
@@ -315,7 +412,7 @@ fn main() {
         }
         CAType::SmoothLife => {
             if args.headless {
-                let fps = run_headless::<smoothlife::Cell>(args.frames);
+                let fps = run_headless::<smoothlife::Cell>(args.frames, args.probe);
                 println!("SmoothLife - avg. FPS: {:.1}", fps);
             } else {
                 run::<smoothlife::Cell>("smooth-life");
@@ -323,7 +420,7 @@ fn main() {
         }
         CAType::Lenia => {
             if args.headless {
-                let fps = run_headless::<lenia::Cell>(args.frames);
+                let fps = run_headless::<lenia::Cell>(args.frames, args.probe);
                 println!("Lenia - avg. FPS: {:.1}", fps);
             } else {
                 run::<lenia::Cell>("lenia");
@@ -331,7 +428,7 @@ fn main() {
         }
         CAType::FlowLenia => {
             if args.headless {
-                let fps = run_headless::<flowlenia::Cell>(args.frames);
+                let fps = run_headless::<flowlenia::Cell>(args.frames, args.probe);
                 println!("FlowLenia - avg. FPS: {:.1}", fps);
             } else {
                 run::<flowlenia::Cell>("flow-lenia");

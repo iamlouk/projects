@@ -19,7 +19,7 @@ use rand::Rng;
 
 use crate::CACell;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Cell(pub f32);
 
 /// Inner radius of the cell disc (paper: r_i = 7, scaled down).
@@ -117,8 +117,7 @@ impl CACell for Cell {
         // patch so all their cells agree.
         let px = x.div_euclid(R_OUTER as i64);
         let py = y.div_euclid(R_OUTER as i64);
-        let h = (px as u64)
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        let h = (px as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ (py as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
         let h = h.rotate_left(17).wrapping_mul(0x2545_F491_4F6C_DD1D);
         *self = Cell(if h % 100 < 25 {
@@ -131,6 +130,10 @@ impl CACell for Cell {
     fn render(&self) -> sdl2::pixels::Color {
         let v = (self.0 * 255.0) as u8;
         sdl2::pixels::Color::RGB(v, v, v)
+    }
+
+    fn activity_delta(&self, other: &Self) -> f64 {
+        (self.0 - other.0).abs() as f64
     }
 
     fn update(
