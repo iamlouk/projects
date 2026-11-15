@@ -1,4 +1,4 @@
-# Hello World!
+# Hello World
 
 Projects to small for their own repository or just small little things I want to try out.
 
@@ -24,7 +24,7 @@ A very simple unoptimized and very badly but functioning implementation of a spl
 
 Tags: __*Python*__, __*Statistics*__
 
-Calculate percentiles with better time complexity than sorting using _kth element_.
+Calculate percentiles with better time complexity than sorting using *kth element*.
 
 ### 005: [Hashmaps in Rust](./005-rust-hashmaps)
 
@@ -42,7 +42,7 @@ This project was more about building LLVM (14.0) and looking into the build syst
 
 Tags: __*C*__, __*Performance*__
 
-Somehow, [the iSH iOS app](https://github.com/ish-app/ish) manages to have a quite good emulator (still quite slow) on a platform where code generation is impossible because of the restrictions iOS enforces on paging. I knew of computed `goto`s, but have never used them before. This is my take on a bytecode VM that uses the threaded dispatch technique used in _iSH_, but without the assembly. Using that technique indeed increases performance by up to 2x for my simple testcase.
+Somehow, [the iSH iOS app](https://github.com/ish-app/ish) manages to have a quite good emulator (still quite slow) on a platform where code generation is impossible because of the restrictions iOS enforces on paging. I knew of computed `goto`s, but have never used them before. This is my take on a bytecode VM that uses the threaded dispatch technique used in *iSH*, but without the assembly. Using that technique indeed increases performance by up to 2x for my simple testcase.
 
 ### 008: [LLVM IR Pass](./008-llvm-ir-pass)
 
@@ -166,7 +166,6 @@ Tags: __*LLVM*__, __*Python*__, __*JIT*__
 
 A `@jit` Python decorator that causes the given function to become a DSL and be jit-ted. Only a very very basic prototype.
 
-
 ### 029: [Game Of Living](./029-gol)
 
 Tags: __*CAs*__, __*Rust*__
@@ -249,7 +248,7 @@ A extremely simple and shitty markdown subset parser and transpiler targeting HT
 
 Tags: __*Rust*__, __*WASM*__, __*libgccjit*__
 
-_Work in progress!_
+*Work in progress!*
 
 A WASM binary format parser, with the goal of adding a code generator.
 
@@ -269,7 +268,13 @@ A shitty implementation of common subexpression elimination in LLVM.
 
 Lets see how far I come this time, and how many languages I use.
 
-## Future Ideas:
+## 048: dclip
+
+Tags: __*Swift*__, __*macOS*__, __*LLM-generated*__
+
+A tiny menu-bar clipboard/history manager.
+
+## Future Ideas
 
 - A REDIS clone (using epoll etc), maybe in Rust?
 - A [QBE](https://c9x.me/compile/) to/from LLVM-IR or to/from GCC GIMPLE translation?
